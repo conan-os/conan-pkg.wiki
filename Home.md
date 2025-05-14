@@ -14,42 +14,41 @@
 
 ## 2. System Architecture
 
+```mermaid
+graph TD
+    subgraph User Space
+        User[User]
+    end
+
+    subgraph OS Layer
+        conanConf["/etc/conan.conf/"]
+        conanPkg[conan-pkg]
+        profileStore["/profiles"]
+        genManager[Generation Manager]
+    end
+
+    subgraph System Services
+        conan[Conan Package Manager]
+        pkgStore["/conan/store/"]
+    end
+
+    subgraph Runtime Environment
+        activeEnv[Active Environment Symlinks]
+        executables[PATH, LD_LIBRARY_PATH, /etc overrides]
+    end
+
+    User --> conanPkg
+
+    conanPkg -->|Parses| conanConf
+    conanPkg -->|Manages| profileStore
+    conanPkg -->|Invokes| genManager
+    conanPkg -->|Resolves/Installs| conan
+    genManager -->|Creates| activeEnv
+    activeEnv --> executables
+    conan -->|Builds/Downloads| pkgStore
+    activeEnv -->|Symlinks to| pkgStore
 ```
-+-----------------------------+
-| /etc/conan.conf             |
-| Global system package list  |
-+-------------+--------------+
-              |
-              v
-+-----------------------------+
-| conan-pkg (System Manager) |
-| - Parses conf              |
-| - Resolves packages        |
-| - Manages profiles         |
-| - Installs/rolls back envs |
-+-------------+--------------+
-              |
-              v
-+-----------------------------+
-| Conan Package Manager       |
-| - Build/fetch packages      |
-| - Store in /conan/store     |
-+-------------+--------------+
-              |
-              v
-+-----------------------------+
-| /conan/store/<pkg>/<hash>/  |
-| - Hardcoded RPATH builds    |
-+-----------------------------+
-              |
-              v
-+-----------------------------+
-| /profiles/<user|system>/    |
-| - Active environments       |
-| - Rollback generations      |
-| - Symlinked executables     |
-+-----------------------------+
-```
+
 ---
 
 ## 3. Filesystem Layout
