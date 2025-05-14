@@ -1,5 +1,3 @@
-# Architecture and Design ConanOS
-
 ## 1. Overview
 
 **ConanOS** is a Linux distribution inspired by the functional and declarative model of **NixOS**, using **Conan** as the core package manager. ConanOS implements a reproducible, rollback-capable environment via:
