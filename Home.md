@@ -3,7 +3,7 @@
 ## 1. Overview
 
 **ConanOS** is a Linux distribution inspired by the functional and declarative model of **NixOS**, using **Conan** as the core package manager. ConanOS implements a reproducible, rollback-capable environment via:
- 
+- lockfile mechanism provided conan.io
 - Immutable package storage under `/conan/store`  
 - Declarative system configurations via `/etc/conan.conf`  
 - Per-user and per-system **profiles** (like NixOS) for managing environments, rollbacks, and upgrades  
@@ -40,9 +40,9 @@
 +-----------------------------+
 | /conan/store/<pkg>/<hash>/  |
 | - Hardcoded RPATH builds    |
-| - Immutable content         |
 +-----------------------------+
-
+              |
+              v
 +-----------------------------+
 | /profiles/<user|system>/    |
 | - Active environments       |
@@ -123,9 +123,7 @@
 /conan/store/vim/9.0.123-abc123/
 ├── bin/vim
 ├── lib/libvim.so
-└── manifest.json
 ```
-
 
 ---
 
