@@ -55,46 +55,57 @@ graph TD
 /
 ├── etc/
 │   └── conan.conf               # System-wide declarative config
-├── conan/
-│   └── store/                   # Read-only package store
-│       └── <pkg>/<ver>-<hash>/
-├── profiles/
-│   ├── system/
-│   │   └── generations/        # System-wide environment generations
-│   └── users/
-│       └── bob/
-│           └── generations/    # Per-user environments
-├── bin/ (optional shim layer)
+|── conan/store/
+    ├── <package_hash_1>/
+    ├── <package_hash_2>/
+    ├── ...
+    └── generations/
+        ├── 1/    (Old system configuration 1)
+        ├── 2/    (Old system configuration 2)
+        ├── 3/    (Current active system configuration)
+        └── 4/    (Newly built system configuration - not yet active)
 
 ```
 
+Each numbered directory (e.g., 1, 2, 3, 4) represents a complete "generation" or "snapshot" of the system's active binaries, libraries, configuration files, and services. These are not copies of the binaries, but rather a vast network of symlinks pointing back to the actual Conan packages within `/conan/store`.
 
----
+### 3.1 The `current_system` Symlink
 
-## 4. Profiles and Generations
+There's a special symlink, often at the root of your filesystem or a well-known location like `/system` or `/run/current-system` (as in NixOS). Let's call it `/current_system`.
 
-**Profiles** in ConanOS provide isolated, versioned environments. Each profile maintains:
 
-- Symlinks to specific package versions in `/conan/store`  
-- Metadata for rollback (generation history)  
-- Executables in PATH (via `bin/` symlinks or wrapper shims)  
-
-### Example
 ```
-/profiles/system/generations/3/
-├── bin/
-│ └── vim -> /conan/store/vim/9.0.123-abc123/bin/vim
-├── lib/
-├── etc/
-└── profile.json
+/
+├── bin/ -> /current_system/bin
+├── etc/ -> /current_system/etc
+├── lib/ -> /current_system/lib
+├── current_system -> /conan/store/generations/3  (Initially)
+└── conan/
+    └── store/
+        └── generations/
+            ├── 1/
+            ├── 2/
+            ├── 3/
+            └── 4/
 ```
-### Supported Operations
 
-- `conan-pkg switch-generation <id>` — Switch to a specific generation  
-- `conan-pkg rollback` — Go back one generation  
-- `conan-pkg gc` — Garbage collect unreferenced store entries  
+During system boot, the init process resolves paths like `/bin/bash` by following the symlink: `/bin` points to `/current_system/bin`, which then points to `/conan/store/generations/3/bin`, and finally `/conan/store/generations/3/bin/bash` which is a symlink to `/conan/store/<bash_package_hash>/bin/bash`.
 
----
+### 3.2 The Update Process
+
+The system is currently running on generation 3. A user updates `/etc/conan.conf` and runs `conan-pkg install`.
+
+1. **Dependency Resolution & Building**: `conan-pkg` parses `/etc/conan.conf`. It then Conan to resolve and install all necessary packages into the /conan/store. If new package versions are required, they are downloaded or built. All this happens without touching the currently active system.
+
+2. **New Generation Creation**: `conan-pkg` then creates a new generation directory, `/conan/store/generations/4`.
+
+3. *Populating the New Generation with Symlinks*: Inside `/conan/store/generations/4`, `conan-pkg` creates a complete, consistent set of symlinks, reflecting the desired system state from `/etc/conan.conf`:
+
+`generations/4/bin` -> symlinks to actual binaries in `/conan/store/<package_hash>/bin`
+`generations/4/lib` -> symlinks to shared libraries in `/conan/store/<package_hash>/lib`
+`generations/4/etc` -> symlinks to configuration files from Conan packages
+`generations/4/share`, `generations/4/usr`, `generations/4/sbin`, etc.
+
 
 ## 5. `conan-pkg` Wrapper Tool
 
@@ -139,8 +150,9 @@ vim:with_gui = False
 ```
 
 ## 8. Boot and Init
-- ConanOS boot loads current system profile (/profiles/system/current)
+- ConanOS boot loads current system profile (/current_system)
 
 - Init system sets environment variables based on profile
 
-- Minimal base packages are declared or preinstalled
+
+***
